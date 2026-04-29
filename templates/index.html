@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>游泳馆泳池监测系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header .status {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .status .online { color: #4ade80; }
+        .status .offline { color: #f87171; }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .card-title {
+            font-size: 1.2em;
+            color: #374151;
+            font-weight: 600;
+        }
+
+        .status-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        .status-normal {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status-warning {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-alarm {
+            background: #fee2e2;
+            color: #991b1b;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .card-value {
+            font-size: 3em;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .temperature-value { color: #ef4444; }
+        .ph-value { color: #3b82f6; }
+        .water-level-value { color: #10b981; }
+
+        .card-unit {
+            font-size: 0.5em;
+            font-weight: normal;
+            color: #6b7280;
+        }
+
+        .card-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9em;
+            color: #6b7280;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .charts-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .chart-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .chart-card h3 {
+            margin-bottom: 15px;
+            color: #374151;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .alarms-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .alarms-section h3 {
+            margin-bottom: 20px;
+            color: #374151;
+            border-bottom: 2px solid #ef4444;
+            padding-bottom: 10px;
+        }
+
+        .alarm-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .alarm-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            background: #fef2f2;
+            border-left: 4px solid #ef4444;
+        }
+
+        .alarm-item.acknowledged {
+            background: #f3f4f6;
+            border-left-color: #9ca3af;
+            opacity: 0.7;
+        }
+
+        .alarm-content {
+            flex: 1;
+        }
+
+        .alarm-type {
+            font-weight: bold;
+            color: #991b1b;
+            margin-bottom: 5px;
+        }
+
+        .alarm-message {
+            color: #4b5563;
+            font-size: 0.9em;
+        }
+
+        .alarm-time {
+            color: #9ca3af;
+            font-size: 0.85em;
+            margin-top: 5px;
+        }
+
+        .alarm-actions {
+            margin-left: 20px;
+        }
+
+        .ack-btn {
+            padding: 8px 16px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .ack-btn:hover {
+            background: #2563eb;
+        }
+
+        .ack-btn:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .no-alarms {
+            text-align: center;
+            color: #9ca3af;
+            padding: 40px;
+            font-size: 1.1em;
+        }
+
+        .footer {
+            text-align: center;
+            color: rgba(255,255,255,0.8);
+            margin-top: 30px;
+            font-size: 0.9em;
+        }
+
+        .refresh-info {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.9);
+            padding: 10px 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            font-size: 0.9em;
+            color: #374151;
+        }
+
+        .combined-chart {
+            grid-column: 1 / -1;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            .charts-container {
+                grid-template-columns: 1fr;
+            }
+            .card-value {
+                font-size: 2.5em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>游泳馆泳池监测系统</h1>
+            <div class="status">
+                系统状态: <span class="online" id="system-status">在线</span> | 
+                数据模式: <span id="data-mode">模拟数据</span> | 
+                最后更新: <span id="last-update">--:--:--</span>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">水温</span>
+                    <span class="status-badge status-normal" id="temp-status">正常</span>
+                </div>
+                <div class="card-value temperature-value" id="temp-value">--<span class="card-unit">°C</span></div>
+                <div class="card-info">
+                    <span>正常范围: 25.0°C - 28.0°C</span>
+                    <span id="temp-trend">--</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">pH值</span>
+                    <span class="status-badge status-normal" id="ph-status">正常</span>
+                </div>
+                <div class="card-value ph-value" id="ph-value">--<span class="card-unit">pH</span></div>
+                <div class="card-info">
+                    <span>正常范围: 7.2 - 7.6</span>
+                    <span id="ph-trend">--</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">水量</span>
+                    <span class="status-badge status-normal" id="level-status">正常</span>
+                </div>
+                <div class="card-value water-level-value" id="level-value">--<span class="card-unit">%</span></div>
+                <div class="card-info">
+                    <span>正常范围: 95% - 105%</span>
+                    <span id="level-trend">--</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="charts-container">
+            <div class="chart-card">
+                <h3>水温变化趋势</h3>
+                <div class="chart-container">
+                    <canvas id="tempChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>pH值变化趋势</h3>
+                <div class="chart-container">
+                    <canvas id="phChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>水量变化趋势</h3>
+                <div class="chart-container">
+                    <canvas id="levelChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card combined-chart">
+                <h3>综合趋势图</h3>
+                <div class="chart-container">
+                    <canvas id="combinedChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="alarms-section">
+            <h3>报警记录</h3>
+            <div class="alarm-list" id="alarm-list">
+                <div class="no-alarms">暂无报警记录</div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>游泳馆泳池监测系统 v1.0 | 自动每5秒刷新数据</p>
+        </div>
+    </div>
+
+    <div class="refresh-info" id="refresh-info">
+        下次刷新: <span id="countdown">5</span>秒
+    </div>
+
+    <script>
+        let tempChart, phChart, levelChart, combinedChart;
+        let countdown = 5;
+        let dataHistory = [];
+
+        function initCharts() {
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        ticks: {
+                            maxTicksLimit: 24
+                        }
+                    },
+                    y: {
+                        beginAtZero: false
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                animation: {
+                    duration: 750
+                }
+            };
+
+            const tempCtx = document.getElementById('tempChart').getContext('2d');
+            tempChart = new Chart(tempCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: '水温',
+                        data: [],
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            min: 20,
+                            max: 35
+                        }
+                    }
+                }
+            });
+
+            const phCtx = document.getElementById('phChart').getContext('2d');
+            phChart = new Chart(phCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'pH值',
+                        data: [],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            min: 6,
+                            max: 9
+                        }
+                    }
+                }
+            });
+
+            const levelCtx = document.getElementById('levelChart').getContext('2d');
+            levelChart = new Chart(levelCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: '水量',
+                        data: [],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        ...chartOptions.scales,
+                        y: {
+                            ...chartOptions.scales.y,
+                            min: 85,
+                            max: 115
+                        }
+                    }
+                }
+            });
+
+            const combinedCtx = document.getElementById('combinedChart').getContext('2d');
+            combinedChart = new Chart(combinedCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: '水温 (°C)',
+                            data: [],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'transparent',
+                            tension: 0.4,
+                            pointRadius: 2,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'pH值',
+                            data: [],
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'transparent',
+                            tension: 0.4,
+                            pointRadius: 2,
+                            yAxisID: 'y1'
+                        },
+                        {
+                            label: '水量 (%)',
+                            data: [],
+                            borderColor: '#10b981',
+                            backgroundColor: 'transparent',
+                            tension: 0.4,
+                            pointRadius: 2,
+                            yAxisID: 'y2'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                maxTicksLimit: 24
+                            }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            min: 20,
+                            max: 35,
+                            title: {
+                                display: true,
+                                text: '水温 (°C)'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            min: 6,
+                            max: 9,
+                            title: {
+                                display: true,
+                                text: 'pH值'
+                            },
+                            grid: {
+                                drawOnChartArea: false
+                            }
+                        },
+                        y2: {
+                            type: 'linear',
+                            display: false,
+                            min: 85,
+                            max: 115
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCharts(data) {
+            const labels = data.map(d => {
+                const date = new Date(d.timestamp);
+                return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+            });
+
+            const temps = data.map(d => d.temperature);
+            const phs = data.map(d => d.ph);
+            const levels = data.map(d => d.water_level);
+
+            tempChart.data.labels = labels;
+            tempChart.data.datasets[0].data = temps;
+            tempChart.update('none');
+
+            phChart.data.labels = labels;
+            phChart.data.datasets[0].data = phs;
+            phChart.update('none');
+
+            levelChart.data.labels = labels;
+            levelChart.data.datasets[0].data = levels;
+            levelChart.update('none');
+
+            combinedChart.data.labels = labels;
+            combinedChart.data.datasets[0].data = temps;
+            combinedChart.data.datasets[1].data = phs;
+            combinedChart.data.datasets[2].data = levels;
+            combinedChart.update('none');
+        }
+
+        function updateStatusBadge(element, status) {
+            element.className = 'status-badge';
+            if (status === 'normal') {
+                element.classList.add('status-normal');
+                element.textContent = '正常';
+            } else if (status === 'warning') {
+                element.classList.add('status-warning');
+                element.textContent = '预警';
+            } else {
+                element.classList.add('status-alarm');
+                element.textContent = '报警';
+            }
+        }
+
+        function updateCurrentValues(current) {
+            if (!current) return;
+
+            document.getElementById('temp-value').innerHTML = 
+                current.temperature + '<span class="card-unit">°C</span>';
+            updateStatusBadge(document.getElementById('temp-status'), current.temperature_status);
+
+            document.getElementById('ph-value').innerHTML = 
+                current.ph + '<span class="card-unit">pH</span>';
+            updateStatusBadge(document.getElementById('ph-status'), current.ph_status);
+
+            document.getElementById('level-value').innerHTML = 
+                current.water_level + '<span class="card-unit">%</span>';
+            updateStatusBadge(document.getElementById('level-status'), current.water_level_status);
+
+            const now = new Date();
+            document.getElementById('last-update').textContent = 
+                now.toLocaleTimeString('zh-CN');
+        }
+
+        function updateAlarms(alarms) {
+            const alarmList = document.getElementById('alarm-list');
+            
+            if (alarms.length === 0) {
+                alarmList.innerHTML = '<div class="no-alarms">暂无报警记录</div>';
+                return;
+            }
+
+            alarmList.innerHTML = alarms.map(alarm => `
+                <div class="alarm-item ${alarm.acknowledged ? 'acknowledged' : ''}">
+                    <div class="alarm-content">
+                        <div class="alarm-type">${getAlarmTypeText(alarm.alarm_type)}</div>
+                        <div class="alarm-message">${alarm.message}</div>
+                        <div class="alarm-time">
+                            时间: ${alarm.timestamp ? new Date(alarm.timestamp).toLocaleString('zh-CN') : '未知'}
+                        </div>
+                    </div>
+                    <div class="alarm-actions">
+                        <button class="ack-btn" 
+                                onclick="acknowledgeAlarm(${alarm.id})"
+                                ${alarm.acknowledged ? 'disabled' : ''}>
+                            ${alarm.acknowledged ? '已确认' : '确认'}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function getAlarmTypeText(type) {
+            const typeMap = {
+                'temperature_low': '水温过低',
+                'temperature_high': '水温过高',
+                'ph_low': 'pH值过低',
+                'ph_high': 'pH值过高',
+                'water_level_low': '水量过低',
+                'water_level_high': '水量过高'
+            };
+            return typeMap[type] || type;
+        }
+
+        async function acknowledgeAlarm(alarmId) {
+            try {
+                const response = await fetch(`/api/alarm/acknowledge/${alarmId}`, {
+                    method: 'POST'
+                });
+                if (response.ok) {
+                    refreshData();
+                }
+            } catch (error) {
+                console.error('确认报警失败:', error);
+            }
+        }
+
+        async function refreshData() {
+            try {
+                const response = await fetch('/api/latest');
+                const result = await response.json();
+
+                dataHistory = result.data;
+                updateCurrentValues(result.current);
+                updateCharts(result.data);
+                updateAlarms(result.alarms);
+
+                document.getElementById('system-status').className = 'online';
+                document.getElementById('system-status').textContent = '在线';
+                document.getElementById('data-mode').textContent = 
+                    result.data.length > 0 && result.data[0].is_simulated ? '模拟数据' : '真实数据';
+
+            } catch (error) {
+                console.error('刷新数据失败:', error);
+                document.getElementById('system-status').className = 'offline';
+                document.getElementById('system-status').textContent = '离线';
+            }
+
+            countdown = 5;
+        }
+
+        function updateCountdown() {
+            document.getElementById('countdown').textContent = countdown;
+            if (countdown <= 0) {
+                refreshData();
+            } else {
+                countdown--;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            initCharts();
+            refreshData();
+            setInterval(updateCountdown, 1000);
+        });
+    </script>
+</body>
+</html>
