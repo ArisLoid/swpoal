@@ -38,8 +38,7 @@ class ExcelReporter:
         if date is None:
             date = datetime.now().date() - timedelta(days=1)
         
-        db = Database()
-        try:
+        with Database() as db:
             data = db.get_daily_data(date)
             alarms = db.get_unacknowledged_alarms()
             
@@ -56,8 +55,6 @@ class ExcelReporter:
             print(f"报表已生成: {filepath}")
             
             return filepath
-        finally:
-            db.close()
     
     def _create_workbook(self, data, alarms, date):
         wb = Workbook()

@@ -1,7 +1,6 @@
 from flask import Flask, render_template, jsonify, request
 from flask_cors import CORS
 from datetime import datetime, timedelta
-import json
 from config import Config
 from database import Database
 
@@ -14,8 +13,7 @@ def index():
 
 @app.route('/api/latest')
 def get_latest_data():
-    db = Database()
-    try:
+    with Database() as db:
         data = db.get_latest_data(24)
         alarms = db.get_unacknowledged_alarms()
         
@@ -70,16 +68,13 @@ def get_latest_data():
             })
         
         return jsonify(result)
-    finally:
-        db.close()
 
 @app.route('/api/range')
 def get_data_by_range():
     start_str = request.args.get('start')
     end_str = request.args.get('end')
     
-    db = Database()
-    try:
+    with Database() as db:
         if start_str and end_str:
             start_time = datetime.fromisoformat(start_str)
             end_time = datetime.fromisoformat(end_str)
@@ -104,13 +99,10 @@ def get_data_by_range():
             })
         
         return jsonify(result)
-    finally:
-        db.close()
 
 @app.route('/api/alarms')
 def get_alarms():
-    db = Database()
-    try:
+    with Database() as db:
         alarms = db.get_latest_alarms(50)
         
         result = []
@@ -126,20 +118,15 @@ def get_alarms():
             })
         
         return jsonify(result)
-    finally:
-        db.close()
 
 @app.route('/api/alarm/acknowledge/<int:alarm_id>', methods=['POST'])
 def acknowledge_alarm(alarm_id):
-    db = Database()
-    try:
+    with Database() as db:
         success = db.acknowledge_alarm(alarm_id)
         if success:
             return jsonify({'success': True, 'message': '报警已确认'})
         else:
             return jsonify({'success': False, 'message': '确认失败'}), 500
-    finally:
-        db.close()
 
 @app.route('/api/config')
 def get_config():
